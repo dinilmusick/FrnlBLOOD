@@ -1,0 +1,111 @@
+namespace frnl_blood.semantic
+
+@derive(Copy, Eq, Show)
+pub enum SemanticError {
+    UnknownState
+    DuplicateState
+    InvalidTransition
+}
+
+@derive(Copy, Eq, Show)
+pub enum CurveKind {
+    Linear
+    EaseInOut
+    Step
+}
+
+@derive(Eq, Show)
+pub struct Transition {
+    pub from_state: str
+    pub event_name: str
+    pub to_state: str
+}
+
+@derive(Eq, Show)
+pub struct RuntimeSnapshot {
+    pub current_state: str
+    pub theme: str
+    pub event_count: u64
+}
+
+pub struct Runtime {
+    pub states: Vec<str>
+    pub current_state: str
+    pub transitions: Vec<Transition>
+    pub theme: str
+    pub event_count: u64
+}
+
+pub fn Runtime.new(initial_state: str, theme: str) -> Runtime {
+    let states: Vec<str> = [initial_state.clone()]
+    let transitions: Vec<Transition> = []
+    Runtime {
+        states: move states
+        current_state: initial_state.clone()
+        transitions: move transitions
+        theme: theme.clone()
+        event_count: 0u64
+    }
+}
+
+pub fn Runtime.has_state(rt: Runtime, state: str) -> bool {
+    for s in rt.states {
+        if s == state {
+            return true
+        }
+    }
+    false
+}
+
+pub fn Runtime.add_state(mut rt: Runtime, state: str) -> () fails { SemanticError } {
+    if rt.has_state(state) {
+        fail .DuplicateState
+    }
+    rt.states.push(state.clone())
+    ()
+}
+
+pub fn Runtime.add_transition(mut rt: Runtime, from_state: str, event_name: str, to_state: str) -> () fails { SemanticError } {
+    if !rt.has_state(from_state) || !rt.has_state(to_state) {
+        fail .UnknownState
+    }
+    rt.transitions.push(Transition {
+        from_state: from_state.clone()
+        event_name: event_name.clone()
+        to_state: to_state.clone()
+    })
+    ()
+}
+
+pub fn Runtime.dispatch(mut rt: Runtime, event_name: str) -> str fails { SemanticError } {
+    for tr in rt.transitions {
+        if tr.from_state == rt.current_state && tr.event_name == event_name {
+            rt.current_state = tr.to_state.clone()
+            rt.event_count += 1u64
+            return rt.current_state.clone()
+        }
+    }
+    fail .InvalidTransition
+}
+
+pub fn Runtime.set_theme(mut rt: Runtime, theme: str) -> () {
+    rt.theme = theme.clone()
+    ()
+}
+
+pub fn Runtime.snapshot(rt: Runtime) -> RuntimeSnapshot {
+    RuntimeSnapshot {
+        current_state: rt.current_state.clone()
+        theme: rt.theme.clone()
+        event_count: rt.event_count
+    }
+}
+
+pub fn sample_curve(kind: CurveKind, t: f64) -> f64 {
+    let clamped = if t < 0.0f64 { 0.0f64 } else if t > 1.0f64 { 1.0f64 } else { t }
+    match kind {
+        .Linear => clamped
+        .Step => if clamped < 0.5f64 { 0.0f64 } else { 1.0f64 }
+        .EaseInOut => clamped * clamped * (3.0f64 - 2.0f64 * clamped)
+    }
+}
