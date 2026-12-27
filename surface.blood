@@ -1,0 +1,147 @@
+namespace frnl_blood.surface
+
+@derive(Copy, Eq, Show)
+pub enum Control {
+    Click
+    Input
+    Change
+}
+
+@derive(Copy, Eq, Show)
+pub enum SurfaceError {
+    EmptyId
+    Duplicate
+    Unknown
+    Cycle
+    Unavailable
+    InvalidPayload
+}
+
+pub fn error_code(err: SurfaceError) -> str {
+    match err {
+        .EmptyId => "FRNL_SURFACE_EMPTY_ID"
+        .Duplicate => "FRNL_SURFACE_DUPLICATE"
+        .Unknown => "FRNL_SURFACE_UNKNOWN"
+        .Cycle => "FRNL_SURFACE_CYCLE"
+        .Unavailable => "FRNL_SURFACE_UNAVAILABLE"
+        .InvalidPayload => "FRNL_SURFACE_INVALID_PAYLOAD"
+    }
+}
+
+@derive(Eq, Show)
+pub struct Descriptor {
+    pub id: str
+    pub parent_id: Option<str>
+    pub visible: bool
+    pub enabled: bool
+    pub read_only: bool
+    pub supports_click: bool
+    pub supports_input: bool
+    pub supports_change: bool
+}
+
+pub fn Descriptor.button(id: str, parent_id: Option<str>) -> Descriptor {
+    Descriptor {
+        id: id.clone()
+        parent_id: parent_id.clone()
+        visible: true
+        enabled: true
+        read_only: false
+        supports_click: true
+        supports_input: false
+        supports_change: false
+    }
+}
+
+pub fn Descriptor.text_input(id: str, parent_id: Option<str>) -> Descriptor {
+    Descriptor {
+        id: id.clone()
+        parent_id: parent_id.clone()
+        visible: true
+        enabled: true
+        read_only: false
+        supports_click: false
+        supports_input: true
+        supports_change: true
+    }
+}
+
+pub struct Surface {
+    pub nodes: Vec<Descriptor>
+    pub invocation_log: Vec<str>
+}
+
+pub fn Surface.new() -> Surface {
+    let nodes: Vec<Descriptor> = []
+    let log: Vec<str> = []
+    Surface { nodes: move nodes, invocation_log: move log }
+}
+
+priv fn Surface.find_index(s: Surface, id: str) -> Option<u64> {
+    for i in 0u64..s.nodes.len() {
+        if s.nodes[i].id == id {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+pub fn Surface.mount(mut s: Surface, move desc: Descriptor) -> () fails { SurfaceError } {
+    if desc.id.is_empty() {
+        fail .EmptyId
+    }
+    if s.find_index(desc.id).is_some() {
+        fail .Duplicate
+    }
+    if desc.parent_id is .Some(pid) {
+        if pid == desc.id {
+            fail .Cycle
+        }
+        if s.find_index(pid).is_none() {
+            fail .Unknown
+        }
+    }
+    s.nodes.push(move desc)
+    ()
+}
+
+pub fn Surface.is_accessible(s: Surface, id: str) -> bool fails { SurfaceError } {
+    let .Some(idx) = s.find_index(id) else { fail .Unknown }
+    let cur = idx
+    let hops: u64 = 0u64
+    while hops <= s.nodes.len() {
+        let node = s.nodes[cur].clone()
+        if !node.visible || !node.enabled {
+            return false
+        }
+        if node.parent_id is .Some(pid) {
+            let .Some(pidx) = s.find_index(pid) else { return false }
+            cur = pidx
+            hops += 1u64
+        } else {
+            return true
+        }
+    }
+    false
+}
+
+pub fn Surface.invoke(mut s: Surface, id: str, control: Control, payload: str) -> () fails { SurfaceError } {
+    let .Some(idx) = s.find_index(id) else { fail .Unknown }
+    if !s.is_accessible(id)? {
+        fail .Unavailable
+    }
+    let node = s.nodes[idx].clone()
+    let ok = match control {
+        .Click => node.supports_click
+        .Input => node.supports_input && !node.read_only
+        .Change => node.supports_change && !node.read_only
+    }
+    if !ok {
+        fail .Unavailable
+    }
+    if control == .Input && payload.is_empty() {
+        fail .InvalidPayload
+    }
+    s.invocation_log.push("${id}:${payload}")
+    ()
+}
