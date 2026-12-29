@@ -1,0 +1,55 @@
+namespace frnl_blood.orchestration
+
+// Frontend Orchestration & Scoped Library Registry
+// Parity with FrnlTS src/runtime/orchestration.ts, libraries.ts, dependencies.ts.
+
+@derive(Copy, Eq, Show)
+pub enum FrnlOrchError {
+    DuplicateLibrary
+    ForbiddenCrossScopeImport
+    EmptyName
+}
+
+@derive(Show)
+pub struct ScopedLibrary {
+    pub name: str
+    pub scope: str
+    pub exports: Vec<str>
+}
+
+pub struct ScopedLibraryRegistry {
+    pub libraries: Vec<ScopedLibrary>
+}
+
+pub fn ScopedLibraryRegistry.new() -> ScopedLibraryRegistry {
+    ScopedLibraryRegistry { libraries: Vec.new() }
+}
+
+pub fn ScopedLibraryRegistry.register(mut reg: ScopedLibraryRegistry, move lib: ScopedLibrary) -> () fails { FrnlOrchError } {
+    if lib.name.trim().is_empty() {
+        fail .EmptyName
+    }
+    for i in 0..reg.libraries.len() {
+        if reg.libraries[i].name == lib.name {
+            fail .DuplicateLibrary
+        }
+    }
+    reg.libraries.push(move lib)
+    ()
+}
+
+pub fn ScopedLibraryRegistry.validate_import(
+    reg: ScopedLibraryRegistry,
+    consumer_scope: str,
+    target_lib_name: str,
+) -> () fails { FrnlOrchError } {
+    for i in 0..reg.libraries.len() {
+        if reg.libraries[i].name == target_lib_name {
+            if reg.libraries[i].scope != "shared" && reg.libraries[i].scope != consumer_scope {
+                fail .ForbiddenCrossScopeImport
+            }
+            return ()
+        }
+    }
+    fail .ForbiddenCrossScopeImport
+}
