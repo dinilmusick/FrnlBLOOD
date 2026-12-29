@@ -1,0 +1,53 @@
+namespace frnl_blood.accessibility
+
+// Accessibility roles, focus order, and WCAG contrast verification
+// Parity with FrnlTS src/runtime/accessibility.ts.
+
+@derive(Copy, Eq, Show)
+pub enum A11yRole {
+    Button
+    Dialog
+    Navigation
+    Main
+    TextInput
+    List
+    ListItem
+    Alert
+}
+
+@derive(Copy, Eq, Show)
+pub enum A11yError {
+    MissingAccessibleLabel
+    InvalidLuminance
+}
+
+@derive(Show)
+pub struct A11yNode {
+    pub node_id: str
+    pub role: A11yRole
+    pub label: str
+    pub focusable: bool
+    pub tab_index: i64
+}
+
+pub fn validate_a11y_node(node: A11yNode) -> () fails { A11yError } {
+    if node.focusable && node.label.trim().is_empty() {
+        fail .MissingAccessibleLabel
+    }
+    ()
+}
+
+/// Compute WCAG 2.1 contrast ratio from two relative luminances in `[0.0, 1.0]`.
+pub fn wcag_contrast_ratio(l1: f64, l2: f64) -> f64 fails { A11yError } {
+    if l1 < 0.0f64 || l1 > 1.0f64 || l2 < 0.0f64 || l2 > 1.0f64 {
+        fail .InvalidLuminance
+    }
+    let lighter = if l1 >= l2 { l1 } else { l2 }
+    let darker = if l1 >= l2 { l2 } else { l1 }
+    (lighter + 0.05f64) / (darker + 0.05f64)
+}
+
+pub fn meets_wcag_aa(l1: f64, l2: f64, large_text: bool) -> bool fails { A11yError } {
+    let ratio = wcag_contrast_ratio(l1, l2)?
+    if large_text { ratio >= 3.0f64 } else { ratio >= 4.5f64 }
+}
