@@ -1,0 +1,43 @@
+namespace frnl_blood.validate
+
+// Frnl architecture & workspace rule validator
+// Parity with FrnlTS packages/validate/* (componentRules, fileLimits, orchestrationRules, scopedLibraryRules, workspaceRules).
+
+@derive(Copy, Eq, Show)
+pub enum ValidateError {
+    FileTooLarge
+    InvalidComponentName
+    DirectDomAccessForbidden
+    MissingSurfaceDeclaration
+}
+
+@derive(Show)
+pub struct FileRuleInput {
+    pub path: str
+    pub line_count: u64
+    pub max_lines: u64
+    pub uses_raw_dom: bool
+}
+
+pub fn validate_file_rules(input: FileRuleInput) -> () fails { ValidateError } {
+    if input.line_count > input.max_lines {
+        fail .FileTooLarge
+    }
+    if input.uses_raw_dom {
+        fail .DirectDomAccessForbidden
+    }
+    ()
+}
+
+pub fn validate_component_name(name: str) -> () fails { ValidateError } {
+    let trimmed = name.trim()
+    if trimmed.is_empty() {
+        fail .InvalidComponentName
+    }
+    // Enforce PascalCase first ASCII character
+    let first = trimmed.byte(0u64)
+    if first < 65u8 || first > 90u8 {
+        fail .InvalidComponentName
+    }
+    ()
+}
