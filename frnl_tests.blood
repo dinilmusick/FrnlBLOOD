@@ -52,3 +52,35 @@ test "surface hierarchy accessibility and error codes" {
     }
     assert hidden_code == "FRNL_SURFACE_UNAVAILABLE"
 }
+
+test "frnl runtime measurement component registration and event dispatch" {
+    let sz = frnl_blood.runtime.measure_component(300.0f64, 80.0f64, frnl_blood.runtime.LayoutConstraints {
+        min_w: 100.0f64, max_w: 240.0f64, min_h: 40.0f64, max_h: 120.0f64
+    })?
+    assert sz.width == 240.0f64
+    assert sz.height == 80.0f64
+
+    let rt = frnl_blood.runtime.FrnlRuntime.new()
+    let deps: Vec<str> = Vec.new()
+    rt.register(frnl_blood.runtime.ComponentDef {
+        id: "btn-save", tag: "Button", semantic_role: "action", dependencies: move deps, preferred_w: 120.0f64, preferred_h: 36.0f64
+    })?
+    rt.dispatch(frnl_blood.runtime.UiEvent { target_id: "btn-save", event_type: "click", payload: "1" })?
+    assert rt.dispatched_events.len() == 1u64
+}
+
+test "frnl accessibility wcag contrast scoped libraries and validator" {
+    assert frnl_blood.accessibility.meets_wcag_aa(1.0f64, 0.0f64, false)?
+    assert !frnl_blood.accessibility.meets_wcag_aa(0.5f64, 0.4f64, false)?
+
+    let reg = frnl_blood.orchestration.ScopedLibraryRegistry.new()
+    let ex: Vec<str> = Vec.new()
+    ex.push("Button")
+    reg.register(frnl_blood.orchestration.ScopedLibrary { name: "ui-core", scope: "shared", exports: move ex })?
+    reg.validate_import("billing", "ui-core")?
+
+    frnl_blood.validate.validate_component_name("SubmitButton")?
+    frnl_blood.validate.validate_file_rules(frnl_blood.validate.FileRuleInput {
+        path: "SubmitButton.blood", line_count: 120u64, max_lines: 400u64, uses_raw_dom: false
+    })?
+}
