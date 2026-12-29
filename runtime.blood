@@ -1,0 +1,89 @@
+namespace frnl_blood.runtime
+
+// Frnl ComponentDefinition, Runtime, Presentation Measurement, and Event Dispatch
+// Parity with FrnlTS src/runtime/* (component-definition, core, events, facade, measurement, presentation).
+// For GPU native rendering / web SSR / TUI, pair with anomalyco/blood pkg/ui, anomalyco/blood-web, or orhun/batatui.
+
+@derive(Copy, Eq, Show)
+pub enum RuntimeError {
+    DuplicateComponent
+    ComponentNotFound
+    InvalidConstraints
+}
+
+@derive(Copy, Eq, Show)
+pub struct Size2D {
+    pub width: f64
+    pub height: f64
+}
+
+@derive(Copy, Eq, Show)
+pub struct LayoutConstraints {
+    pub min_w: f64
+    pub max_w: f64
+    pub min_h: f64
+    pub max_h: f64
+}
+
+@derive(Show)
+pub struct ComponentDef {
+    pub id: str
+    pub tag: str
+    pub semantic_role: str
+    pub dependencies: Vec<str>
+    pub preferred_w: f64
+    pub preferred_h: f64
+}
+
+@derive(Show)
+pub struct UiEvent {
+    pub target_id: str
+    pub event_type: str
+    pub payload: str
+}
+
+pub fn measure_component(pref_w: f64, pref_h: f64, c: LayoutConstraints) -> Size2D fails { RuntimeError } {
+    if c.min_w > c.max_w || c.min_h > c.max_h {
+        fail .InvalidConstraints
+    }
+    let w = if pref_w < c.min_w { c.min_w } else if pref_w > c.max_w { c.max_w } else { pref_w }
+    let h = if pref_h < c.min_h { c.min_h } else if pref_h > c.max_h { c.max_h } else { pref_h }
+    Size2D { width: w, height: h }
+}
+
+pub struct FrnlRuntime {
+    pub components: Vec<ComponentDef>
+    pub dispatched_events: Vec<UiEvent>
+}
+
+pub fn FrnlRuntime.new() -> FrnlRuntime {
+    FrnlRuntime {
+        components: Vec.new()
+        dispatched_events: Vec.new()
+    }
+}
+
+pub fn FrnlRuntime.register(mut rt: FrnlRuntime, move def: ComponentDef) -> () fails { RuntimeError } {
+    for i in 0..rt.components.len() {
+        if rt.components[i].id == def.id {
+            fail .DuplicateComponent
+        }
+    }
+    rt.components.push(move def)
+    ()
+}
+
+pub fn FrnlRuntime.dispatch(mut rt: FrnlRuntime, move ev: UiEvent) -> () fails { RuntimeError } {
+    let exists = for i in 0..rt.components.len() {
+        if rt.components[i].id == ev.target_id {
+            break true
+        }
+    } else {
+        false
+    }
+    if !exists {
+        fail .ComponentNotFound
+    }
+    rt.dispatched_events.push(move ev)
+    ()
+}
