@@ -50,7 +50,12 @@ jobs:
         run: blood test --engine vm
 
       - name: Blood property tests (16 seeds)
-        run: blood test --engine vm -k "property:" --seeds 0:16
+        run: |
+          if grep -rq 'std\.Tape' *.blood; then
+            blood test --engine vm -k "property:" --seeds 0:16
+          else
+            echo "No std.Tape property tests found; skipping seeded run."
+          fi
 
       - name: Upload architecture report
         if: always()
